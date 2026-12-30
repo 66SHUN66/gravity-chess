@@ -1,0 +1,42 @@
+name: Diag Pages API
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Query Pages API
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -x
+          R="${{ github.repository }}"
+          out=""
+          get_code=$(curl -sS -o get.json -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$R/pages") || true
+          {
+            echo "GET /pages -> $get_code"
+            cat get.json
+            echo
+          } > diag-pages.txt
+          post_code=$(curl -sS -o post.json -w '%{http_code}' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$R/pages" -d '{"source":{"branch":"main","path":"/"}}') || true
+          {
+            echo "POST /pages -> $post_code"
+            cat post.json
+            echo
+          } >> diag-pages.txt
+          echo "--- files ---" >> diag-pages.txt
+
+      - name: Commit result
+        run: |
+          git config user.name 66SHUN66
+          git config user.email "359465532+66SHUN66@users.noreply.github.com"
+          git add -A
+          git commit -m "diag: pages api result" || true
+          git push
